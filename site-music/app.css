@@ -1,0 +1,101 @@
+/* The music under this site (/projects/play/site-music/): the site's music, taken apart. The
+   colors are the play pages' greens, so tools/theme.py can move them with the rest. */
+.skip-music{position:absolute;left:20px;top:-70px;background:var(--lime);color:#142011;padding:12px;z-index:20}
+.skip-music:focus{top:8px}
+.music-heading{display:flex;align-items:end;justify-content:space-between;gap:36px;margin-bottom:38px}
+.music-heading h1{margin-bottom:12px}
+.music-heading .intro{font-size:15px;line-height:1.9;margin:0 0 15px;max-width:430px}
+.music-heading .intro span{display:block;margin-top:14px;font-size:12px;color:#a2b684}
+
+.player{border:1px solid #536342;background:#1b2519;box-shadow:0 20px 55px #0003;border-radius:8px;overflow:hidden;scroll-margin-top:90px}
+.player-top{display:flex;justify-content:space-between;gap:20px;align-items:center;padding:19px 25px;border-bottom:1px solid #435337;background:#283222}
+.player-name{display:flex;align-items:center;gap:12px}
+.player-name .mono{color:#e1e6c9;letter-spacing:2px;font-size:11px}
+.player-name b{color:#889c6c;font-weight:400}
+.lamp{display:block;width:8px;height:8px;background:#556542;border-radius:50%;box-shadow:0 0 0 4px #11170f}
+.lamp.on{background:#d8f582;box-shadow:0 0 0 4px #11170f,0 0 16px #d8f56266}
+.player-tags{display:flex;gap:22px;font-size:8px;color:#adba96}
+
+.player-main{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;padding:25px}
+.play-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:220px;background:#d8f18b;color:#192116;border:1px solid #e5f5b4;box-shadow:0 5px 0 #798d49;border-radius:5px}
+.play-button:hover{color:#192116;background:#e4f7ab}
+.play-button:active{transform:translateY(3px);box-shadow:0 2px 0 #798d49}
+.play-button[aria-pressed=true]{background:#1f2b1a;color:#d8f18b;border-color:#798d49;box-shadow:0 5px 0 #11170f}
+.play-button[aria-pressed=true]:hover{color:#e4f7ab;background:#26331f}
+#play-icon{font-size:30px}
+#play-label{font-size:13px;font-weight:650}
+.scope{position:relative;min-width:0;background:#0b120d;border:1px solid #45563a;box-shadow:inset 0 0 25px #0008;border-radius:4px;overflow:hidden}
+.scope canvas{display:block;width:100%;height:220px}
+.scope-top,.scope-bottom{display:flex;justify-content:space-between;gap:12px;position:absolute;left:16px;right:16px;font-size:8px;letter-spacing:1px;pointer-events:none}
+.scope-top{top:12px;color:#bbd78c}
+.scope-bottom{bottom:11px;color:#81966e}
+
+.chord-strip{list-style:none;margin:0;padding:0 25px 22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.chord-strip button{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;padding:14px 15px 18px;background:#222e1e;border-color:#4c5d3f;border-radius:4px;overflow:hidden}
+.chord-strip button:hover{border-color:#afc777}
+.chord-strip .mono{font-size:8px;color:#9fae89}
+.chord-strip b{font:400 26px/1.1 Georgia,serif;color:#e3ebca;margin-top:4px}
+.chord-strip small{font-size:11px;color:#a8b993}
+.chord-strip .chord-notes{margin-top:6px;font-size:8px;letter-spacing:.5px;color:#879a73}
+.chord-bar{position:absolute;left:0;bottom:0;height:3px;width:0;background:#d8f582}
+.chord-strip button[aria-current=true]{background:#2d3b26;border-color:#d8f582}
+.chord-strip button[aria-current=true] b{color:#d8f582}
+
+.player-status{background:#151e12;border-top:1px solid #3b4d31;padding:13px 25px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.player-status .status{font-size:11px;line-height:1.6;margin:0;min-height:0}
+.player-status .mono{font-size:7px;letter-spacing:.8px;flex:none;color:#81966e}
+
+.music-bottom{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:55px}
+.music-panel{border-top:1px solid #415236;padding-top:23px}
+.music-panel h2{font-size:31px;line-height:1.15;margin:16px 0 24px}
+.layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.layers button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px 14px 15px;background:#1d2819;border-color:#4c5d3f}
+.layers button b{font-size:14px;font-weight:550;display:flex;align-items:center;gap:8px}
+.layers button b:before{content:'';width:8px;height:8px;border-radius:50%;background:#58664a;flex:none}
+.layers button small{font-size:11px;line-height:1.6;color:#9eb28a}
+.layers button[aria-pressed=true]{background:#283621;color:#e3ebca;border-color:#7f975d}
+.layers button[aria-pressed=true] b:before{background:#d8f582;box-shadow:0 0 10px #d8f58266}
+.layers button[aria-pressed=true] small{color:#b4c59c}
+.layers button[aria-pressed=false] b{color:#7e8e70;text-decoration:line-through}
+.reset{margin-top:14px;font-size:11px;padding:10px 13px;background:none;border-color:#4c5d3f;color:#bfd3aa}
+
+.sliders{display:grid;grid-template-columns:1fr;gap:10px}
+.sliders label{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#c8d6b4;margin-top:10px}
+.sliders output{font:12px ui-monospace,monospace;color:#d8f582}
+.sliders input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:#d8f18b;height:30px}
+.music-panel>.note{max-width:560px;font-size:12px;line-height:1.8}
+.keep{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:28px;border-top:1px solid #33442c;padding-top:20px}
+.keep h3{width:100%;margin:0 0 6px;font-size:18px}
+.keep .primary{font-size:12px;padding:12px 15px;color:#18230f;background:#d9ef9a}
+.keep .reset{margin-top:0}
+#download-status{font-size:11px;margin-top:14px}
+
+.music-notes{margin-top:60px;border-top:1px solid #415236;padding-top:23px}
+.music-notes h2{font-size:31px;margin:16px 0 26px}
+.notes-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px}
+.notes-grid h3{font-size:17px;margin:0 0 10px;color:#e3ebca}
+.notes-grid p{font-size:13px;line-height:1.85;color:#a5b69a;margin:0}
+
+footer a{color:#bfd3aa}
+
+@media(max-width:1050px){.player-tags{display:none}.music-heading{gap:20px}.music-heading .intro{font-size:13px;max-width:330px}.music-bottom{gap:28px}.notes-grid{gap:24px}}
+@media(max-width:760px){
+  .music-heading{display:block}.music-heading .intro{max-width:none;margin:20px 0 30px}.music-heading h1 br{display:none}
+  .player-main{grid-template-columns:1fr}.play-button{min-height:0;flex-direction:row;padding:18px}
+  .scope canvas{height:180px}
+  .chord-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .player-status{align-items:flex-start;flex-direction:column;gap:6px}
+  .music-bottom{grid-template-columns:1fr;margin-top:38px}
+  .notes-grid{grid-template-columns:1fr}
+}
+@media(max-width:540px){
+  main{padding:30px 14px 45px}
+  .music-heading{padding:0 6px;margin-bottom:25px}.music-heading h1{font-size:46px}
+  .player-top{padding:16px}.player-main{padding:15px;gap:14px}
+  .chord-strip{padding:0 15px 15px;gap:8px}.chord-strip button{padding:12px 12px 15px}.chord-strip b{font-size:22px}
+  .player-status{padding:13px 15px}
+  .layers{grid-template-columns:1fr}
+  .music-panel h2,.music-notes h2{font-size:28px}
+  .music-bottom,.music-notes{padding-left:6px;padding-right:6px}
+  .scope-top,.scope-bottom{font-size:7px;left:12px;right:12px}
+}

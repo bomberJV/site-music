@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101710"><title>The Music Under the Site — Brandon Huang</title><meta name="description" content="Four chords, a drone, a pulse and a little air, made from plain tones in your browser. Turn each layer off, change the chord length, and download the loop."><link rel="stylesheet" href="../shared/play.css"><link rel="stylesheet" href="app.css"><script src="../music/engine.js" defer></script><script src="app.js" defer></script></head>
+<body>
+<a class="skip-music" href="#player">Skip to the player</a>
+
+<main>
+<div class="music-heading"><div><p class="kicker">16 / LISTEN CLOSELY</p><h1>The music under<br> <em>the site.</em></h1></div><p class="intro">Turn on Music anywhere on brandonfhuang.com and this is what plays: four chords, a low drone, a soft pulse and a little air, all made from plain tones in your browser. Here it is taken apart, so we can hear what each piece does.<span>Headphones help. Phone speakers barely play the low parts.</span></p></div>
+<section class="player" id="player" aria-label="The site’s music, taken apart">
+<div class="player-top"><div class="player-name"><span class="lamp" id="lamp" aria-hidden="true"></span><span class="mono">SITE MUSIC <b>/ LIVE</b></span></div><div class="player-tags mono"><span>NO RECORDINGS</span><span>FOUR CHORDS</span><span>104-SECOND LOOP</span></div></div>
+<div class="player-main">
+<button type="button" id="play" class="play-button" aria-pressed="false"><span id="play-icon" aria-hidden="true">▶︎</span><span id="play-label">Play</span></button>
+<div class="scope"><canvas id="spectrum" role="img" aria-label="The sound's frequencies from 30 hertz to 2 kilohertz, with the current chord's notes marked"></canvas><div class="scope-top mono"><span id="now-chord">READY / PRESS PLAY</span><span id="now-time">26 S A CHORD</span></div><div class="scope-bottom mono"><span>30 HZ</span><span>2 KHZ</span></div></div>
+</div>
+<ol class="chord-strip" aria-label="The four chords. Choose one to play from it.">
+<li><button type="button" data-chord="0"><span class="mono">01</span><b>Am9</b><small>A minor 9</small><span class="chord-notes mono">A3 C4 E4 G4 B4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
+<li><button type="button" data-chord="1"><span class="mono">02</span><b>Fmaj9</b><small>F major 9</small><span class="chord-notes mono">F3 A3 C4 E4 G4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
+<li><button type="button" data-chord="2"><span class="mono">03</span><b>Cmaj9</b><small>C major 9</small><span class="chord-notes mono">G3 C4 D4 E4 B4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
+<li><button type="button" data-chord="3"><span class="mono">04</span><b>Em7(11)</b><small>E minor 7 add 11</small><span class="chord-notes mono">E3 G3 B3 D4 A4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
+</ol>
+<div class="player-status"><p id="status" class="status" role="status">Press Play when you’re ready. Sound never starts on its own.</p><span class="mono">PLAYED LIVE FROM ../MUSIC/ENGINE.JS</span></div>
+</section>
+<div class="music-bottom">
+<section class="music-panel" aria-labelledby="layers-title"><p class="mono">01 / TAKE IT APART</p><h2 id="layers-title">Turn a layer off<br> and listen for the gap.</h2>
+<div class="layers" role="group" aria-label="Layers">
+<button type="button" data-layer="chords" aria-pressed="true"><b>Chords</b><small>Five notes a chord, each played by two tones a few cents apart, so they shimmer against each other.</small></button>
+<button type="button" data-layer="drone" aria-pressed="true"><b>Drone</b><small>Each chord’s root, with a fifth and an octave above it, under everything.</small></button>
+<button type="button" data-layer="pulse" aria-pressed="true"><b>Pulse</b><small>A soft thump on the root, eight to a chord: every 3.25 seconds at the usual length.</small></button>
+<button type="button" data-layer="echo" aria-pressed="true"><b>Echo</b><small>Two repeats, 0.41 and 0.67 seconds late, fed back through a dark filter. It stands in for a room.</small></button>
+<button type="button" data-layer="air" aria-pressed="true"><b>Air</b><small>Filtered noise that rises and falls. It’s very soft, but it keeps the silence between notes from sounding empty.</small></button>
+<button type="button" data-layer="sweep" aria-pressed="true"><b>Filter sweep</b><small>The filter over the chords opens and closes twice a loop. Hold it still and the chords stop moving.</small></button>
+</div>
+<button type="button" id="reset" class="reset">All layers back on</button>
+</section>
+<section class="music-panel" aria-labelledby="vary-title"><p class="mono">02 / CHANGE IT</p><h2 id="vary-title">What if we alter<br> a variable?</h2>
+<div class="sliders">
+<label for="hold">Chord length <output id="hold-out" for="hold">26 seconds</output></label><input type="range" id="hold" min="8" max="40" step="1" value="26">
+<label for="bright">Brightness <output id="bright-out" for="bright">950 Hz</output></label><input type="range" id="bright" min="300" max="2400" step="10" value="950">
+</div>
+<p class="note">At 26 seconds a chord, the loop is 104 seconds and the pulse falls every 3.25. Shorter chords make it restless; longer ones, almost still. Brightness moves the filter over the chords: the site uses 950 Hz.</p>
+<div class="keep"><h3>Keep a copy</h3><button type="button" id="download" class="primary">Download one loop .wav ↓</button><button type="button" id="defaults" class="reset">Back to the site’s settings</button></div>
+<p id="download-status" class="note" role="status">The file is made in your browser with the layers and settings above. Nothing gets uploaded.</p>
+</section>
+</div>
+<section class="music-notes" aria-labelledby="notes-title"><p class="mono">03 / HOW IT’S MADE</p><h2 id="notes-title">No recordings, one loop.</h2>
+<div class="notes-grid">
+<div><h3>Tones, filters and an echo</h3><p>Every sound starts as a sine or triangle wave from the browser’s Web Audio API. Filters, an echo and slow swells in volume do the rest. The only thing downloaded is the code.</p></div>
+<div><h3>A loop without a seam</h3><p>Four chords of 26 seconds make a 104-second loop. Every slow movement in it, the filter sweep and the rise and fall of the air, repeats a whole number of times a loop, and the last two seconds are crossfaded into the first, so the end meets the start.</p></div>
+<div><h3>Why the site plays a recording</h3><p>iPhones stop live Web Audio when the screen turns off but let a recording keep going. So the rest of the site renders this music once into a loop, keeps it on the device and plays that. This page plays it live, so the layers can be switched.</p></div>
+</div>
+</section>
+</main>
+<footer><span>A BRANDON HUANG PROJECT</span><a href="https://brandonfhuang.com/projects/play/site-music/">Open it on brandonfhuang.com ↗</a><a href="https://github.com/bomberJV/site-music">Source on GitHub ↗</a></footer>
+</body></html>
