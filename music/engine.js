@@ -16,15 +16,26 @@ const siteMusicEngine=(()=>{
   ];
   const HOLD=26,LEVEL=.55,BRIGHTNESS=950;
   const LAYERS=['chords','drone','pulse','echo','air','beat'];
-  const BEAT_LEVEL=.62,BEAT_TONE=.32;
-  // One bar in eighth notes. Pitches are multiples of the chord's bass root.
-  const beatHits=[[0,2,1],[3,3,.53],[4,2,.79],[6,4,.5]];
+  const BEAT_LEVEL=.62,BEAT_TONE=.32,BEAT_SPACING=1;
+  // A different phrase for each chord. Each entry gives the position in 64 eighths,
+  // pitch as a multiple of the bass root, strength, and widest spacing that keeps it.
+  // Fractional eighths let the occasional quiet reply sit just behind the grid.
+  const malletPhrases=[
+    [[2,2,1,2],[7.25,3,.53,0],[13,3,.79,1],[15.15,4,.5,1],[23,2,.53,0],
+     [33,2,1,2],[38.2,3,.53,0],[46.25,4,.79,1],[59,2,.79,2]],
+    [[4.15,3,.79,1],[12,2,1,2],[20,4,.5,0],[28.25,3,.79,1],[32,4,.5,0],
+     [42,2,1,2],[45.15,3,.53,1],[55,2,.53,0],[62,3,.79,1]],
+    [[6,2,1,2],[14,3,.53,0],[22.25,4,.79,1],[25,3,.5,0],[36,2,1,2],
+     [43.2,3,.53,0],[50,3,.79,1],[53.15,4,.5,1],[60,2,.53,0]],
+    [[1,2,.53,0],[8.25,2,.79,1],[17,3,1,2],[26,2,.53,0],[33,4,.79,1],
+     [35.2,3,.5,1],[44,3,.53,0],[51,2,1,2],[57.25,3,.5,0]],
+  ];
 
   // The whole graph on any audio context, live or offline. `options`: hold (seconds a chord is
   // held; the loop is four of them and the pulse an eighth of one), brightness (the chords'
   // filter, in Hz), sweep (whether that filter moves), layers (each 1 or 0).
   function create(ac,options={}){
-    let hold=options.hold??HOLD;
+    let hold=options.hold??HOLD,beatSpacing=options.beatSpacing??BEAT_SPACING;
     const sources=[];
     const gain=(v=0)=>{const g=ac.createGain();g.gain.value=v;return g};
     const osc=(type,f,detune=0,at=0)=>{const o=ac.createOscillator();o.type=type;o.frequency.value=f;o.detune.value=detune;o.start(at);return o};
@@ -133,26 +144,23 @@ const siteMusicEngine=(()=>{
       if(live.length>3)live=live.slice(-3);
       while(starts.length>8)starts.shift();
     }
-    // Plan only the new window. Each chord owns its grid so jumps, offline rendering
-    // and changes to chord length land the downbeat on the same note.
+    // Read the same phrase when rendering a loop or starting halfway through a chord.
     function advanceBeat(until){
       for(let i=0;i<starts.length;i++){
         const chord=starts[i],start=Math.max(beatCursor,chord.at),end=Math.min(until,starts[i+1]?.at??until);
         if(start>=end)continue;
-        const bar=chord.gridHold/8,eighth=bar/8;
-        for(let n=Math.floor((start-chord.gridStart)/bar);chord.gridStart+n*bar<end;n++){
-          for(const [step,multiple,strength] of beatHits){
-            const t=chord.gridStart+n*bar+step*eighth;
-            if(t<start||t>=end)continue;
-            const pitch=chords[chord.index].root*multiple;
-            beatBody.frequency.setValueAtTime(pitch,t);
-            beatOvertone.frequency.setValueAtTime(pitch*2,t);
-            const p=beatEnvelope.gain,tail=Math.min(.33,eighth*.88);
-            p.setValueAtTime(0,t);
-            p.linearRampToValueAtTime(.27*strength,t+.009);
-            p.exponentialRampToValueAtTime(.0001,t+tail);
-            p.linearRampToValueAtTime(0,t+tail+.006);
-          }
+        const eighth=chord.gridHold/64;
+        for(const [step,multiple,strength,widest] of malletPhrases[chord.index]){
+          const t=chord.gridStart+step*eighth;
+          if(widest<beatSpacing||t<start||t>=end)continue;
+          const pitch=chords[chord.index].root*multiple;
+          beatBody.frequency.setValueAtTime(pitch,t);
+          beatOvertone.frequency.setValueAtTime(pitch*2,t);
+          const p=beatEnvelope.gain,tail=Math.min(.33,eighth*.88);
+          p.setValueAtTime(0,t);
+          p.linearRampToValueAtTime(.27*strength,t+.009);
+          p.exponentialRampToValueAtTime(.0001,t+tail);
+          p.linearRampToValueAtTime(0,t+tail+.006);
         }
       }
       beatCursor=Math.max(beatCursor,until);
@@ -187,7 +195,7 @@ const siteMusicEngine=(()=>{
     }
     return {output,layers,start,advance,at,stop,setLayer,setSweep,setBrightness,setHold,
       setBeatLevel:value=>setBeatParam(beatLevel.gain,value),
-      setBeatTone:value=>setBeatParam(beatColor.gain,value),get hold(){return hold}};
+      setBeatTone:value=>setBeatParam(beatColor.gain,value),setBeatSpacing:value=>{beatSpacing=value},get hold(){return hold}};
   }
 
   // One loop, made offline: `rate` samples a second, mono, from the first chord on, with the
@@ -220,6 +228,6 @@ const siteMusicEngine=(()=>{
     return new Blob([bytes],{type:'audio/wav'});
   }
 
-  return {chords,HOLD,LEVEL,BRIGHTNESS,BEAT_LEVEL,BEAT_TONE,LAYERS,create,renderLoop,wav};
+  return {chords,HOLD,LEVEL,BRIGHTNESS,BEAT_LEVEL,BEAT_TONE,BEAT_SPACING,LAYERS,create,renderLoop,wav};
 })();
 globalThis.siteMusicEngine=siteMusicEngine;

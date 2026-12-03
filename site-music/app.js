@@ -168,11 +168,21 @@
   }
   const resetBeatLevel=beatSlider('beat-level','beatLevel',(m,v)=>m.setBeatLevel(v));
   const resetBeatTone=beatSlider('beat-tone','beatTone',(m,v)=>m.setBeatTone(v));
-  resetBeatLevel(E.BEAT_LEVEL);resetBeatTone(E.BEAT_TONE);
+  const spacing=$('beat-spacing');
+  function updateSpacing(){
+    settings.beatSpacing=Number(spacing.value);
+    music?.setBeatSpacing(settings.beatSpacing);
+  }
+  spacing.addEventListener('change',updateSpacing);
+  function resetBeat(){
+    resetBeatLevel(E.BEAT_LEVEL);resetBeatTone(E.BEAT_TONE);
+    spacing.value=String(E.BEAT_SPACING);updateSpacing();
+  }
+  resetBeat();
   $('defaults').addEventListener('click',()=>{
     hold.value=E.HOLD;bright.value=E.BRIGHTNESS;hold.dispatchEvent(new Event('input'));bright.dispatchEvent(new Event('input'));
     for(const b of layerButtons)setLayer(b.dataset.layer,true);
-    resetBeatLevel(E.BEAT_LEVEL);resetBeatTone(E.BEAT_TONE);
+    resetBeat();
     status.textContent='Projects mix restored.';
   });
   // Download one loop, with the settings as they are.

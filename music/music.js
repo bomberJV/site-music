@@ -36,7 +36,7 @@ const siteMusic=(()=>{
   // Keep both arrangements. Older site players clean their cache, so the Projects
   // recording has its own cache as well as its own key.
   const RATE=22050,STORE=projectsIndex?'site-music-projects':'site-music';
-  const FILE=projectsIndex?'/music/projects-loop-1.wav':'/music/loop-1.wav';
+  const FILE=projectsIndex?'/music/projects-loop-2.wav':'/music/loop-1.wav';
   // The file holds the loop three times over (5 minutes 12 seconds). Safari leaves a moment of
   // silence where a recording starts over, so the file is long, to make that rare, and the very
   // end and start of it dip for a twentieth of a second, so the moment is a breath, not a click.
