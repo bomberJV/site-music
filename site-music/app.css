@@ -60,6 +60,12 @@
 .reset{margin-top:14px;font-size:11px;padding:10px 13px;background:none;border-color:#4c5d3f;color:#bfd3aa}
 
 .sliders{display:grid;grid-template-columns:1fr;gap:10px}
+.beat-controls{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:24px;padding:0 25px 20px}
+.beat-controls button{min-height:44px;text-align:left}
+.beat-controls button span{margin-left:.6em}
+.beat-controls .sliders{gap:2px}
+.beat-controls .sliders label{margin:0}
+@media(max-width:700px){.beat-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;padding:0 15px 15px}.beat-controls button{grid-column:1/-1;justify-self:start}}
 .sliders label{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#c8d6b4;margin-top:10px}
 .sliders output{font:12px ui-monospace,monospace;color:#d8f582}
 .sliders input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:#d8f18b;height:30px}

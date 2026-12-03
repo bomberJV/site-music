@@ -121,6 +121,31 @@ test('layers, sweep and brightness start as asked', () => {
   assert.deepEqual(Object.keys(music.layers).sort(), [...E.LAYERS].sort());
 });
 
+test('the Projects mallet plays a tuned bar on each chord and stays muted in the ambient mix', () => {
+  assert.equal(rendered().music.layers.beat.gain.value, 0);
+  const {ac, hold} = rendered({layers: {beat: 1}});
+  const body = ac.oscillators.find(o => o.type === 'sine' && o.frequency.events.length > 100);
+  const hits = body.frequency.events.filter(e => e[2] >= hold && e[2] < 5 * hold);
+  assert.equal(hits.length, 128);
+  const steps = [0, 3, 4, 6], multiples = [2, 3, 2, 4];
+  hits.forEach(([, pitch, time], i) => {
+    const chord = E.chords[Math.floor(i / 32)], hit = i % 4, bar = Math.floor(i / 4);
+    assert.ok(near(pitch, chord.root * multiples[hit]));
+    assert.ok(near(time, hold + (bar * 8 + steps[hit]) * hold / 64));
+  });
+});
+
+test('live lookahead schedules the same beat as a single offline render', () => {
+  function score(windows) {
+    const ac = new Fake(), m = E.create(ac, {layers: {beat: 1}});
+    m.start(1, 2 * E.HOLD + 3, .5);
+    windows.forEach(time => m.advance(time));
+    return ac.oscillators.find(o => o.type === 'sine' && o.frequency.events.length > 12).frequency.events;
+  }
+  const windows = Array.from({length: 100}, (_, i) => 1 + (i + 1) * .5);
+  assert.deepEqual(score(windows), score([51]));
+});
+
 test('the WAV is 16-bit mono with exact headers, and clips what is out of range', async () => {
   const blob = E.wav(new Float32Array([-2, -1, 0, .5, 1, 2]), 22050), data = new DataView(await blob.arrayBuffer());
   const text = (at, n) => String.fromCharCode(...new Uint8Array(data.buffer, at, n));

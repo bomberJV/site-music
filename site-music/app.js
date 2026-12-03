@@ -14,7 +14,7 @@
   const download=$('download'),downloadStatus=$('download-status');
   if(!E){status.textContent='The music could not load. Reload the page to try again.';play.disabled=true;return}
 
-  const settings={hold:E.HOLD,brightness:E.BRIGHTNESS,sweep:true,layers:Object.fromEntries(E.LAYERS.map(n=>[n,1]))};
+  const settings={hold:E.HOLD,brightness:E.BRIGHTNESS,beatLevel:E.BEAT_LEVEL,beatTone:E.BEAT_TONE,sweep:true,layers:Object.fromEntries(E.LAYERS.map(n=>[n,1]))};
   let ac=null,analyser=null,music=null,timer=0,frame=0,playing=false;
 
   function context(){
@@ -35,7 +35,7 @@
     const first=!music;
     if(music)fadeOut(music,.8);
     const at=ac.currentTime+.06;
-    music=E.create(ac,{destination:analyser,hold:settings.hold,brightness:settings.brightness,sweep:settings.sweep,layers:settings.layers});
+    music=E.create(ac,{...settings,destination:analyser});
     music.start(at,index*settings.hold,first?4:1.5);
     music.advance(at+2);
     clearInterval(timer);timer=setInterval(()=>music?.advance(ac.currentTime+2),400);
@@ -134,11 +134,16 @@
   // Layers.
   function setLayer(name,on){
     const b=layerButtons.find(x=>x.dataset.layer===name);b.setAttribute('aria-pressed',String(on));
+    if(name==='beat')$('beat-state').textContent=on?'On':'Off';
     if(name==='sweep'){settings.sweep=on;music?.setSweep(on)}
     else{settings.layers[name]=on?1:0;music?.setLayer(name,on)}
   }
   layerButtons.forEach(b=>b.addEventListener('click',()=>{
     const on=b.getAttribute('aria-pressed')!=='true';setLayer(b.dataset.layer,on);
+    if(b.dataset.layer==='beat'){
+      status.textContent=on?'Projects beat on.':'Projects beat off. The ambient layers keep their settings.';
+      return;
+    }
     const left=layerButtons.filter(x=>x.getAttribute('aria-pressed')==='true').map(x=>x.querySelector('b').textContent);
     status.textContent=left.length?`${b.querySelector('b').textContent} ${on?'on':'off'}. Playing: ${left.join(', ')}.`:'Every layer is off: silence. Turn one back on.';
   }));
@@ -151,10 +156,24 @@
     if(!playing)draw();
   });
   bright.addEventListener('input',()=>{settings.brightness=Number(bright.value);brightOut.textContent=hzText(bright.value);music?.setBrightness(settings.brightness)});
+  function beatSlider(id,key,apply){
+    const input=$(id),out=$(id+'-out');
+    function update(){
+      settings[key]=Number(input.value)/100;
+      out.textContent=input.value+'%';input.setAttribute('aria-valuetext',out.textContent);
+      if(music)apply(music,settings[key]);
+    }
+    input.addEventListener('input',update);
+    return value=>{input.value=Math.round(value*100);update()};
+  }
+  const resetBeatLevel=beatSlider('beat-level','beatLevel',(m,v)=>m.setBeatLevel(v));
+  const resetBeatTone=beatSlider('beat-tone','beatTone',(m,v)=>m.setBeatTone(v));
+  resetBeatLevel(E.BEAT_LEVEL);resetBeatTone(E.BEAT_TONE);
   $('defaults').addEventListener('click',()=>{
     hold.value=E.HOLD;bright.value=E.BRIGHTNESS;hold.dispatchEvent(new Event('input'));bright.dispatchEvent(new Event('input'));
     for(const b of layerButtons)setLayer(b.dataset.layer,true);
-    status.textContent='Back to the site’s settings: 26 seconds a chord, 950 Hz, every layer on.';
+    resetBeatLevel(E.BEAT_LEVEL);resetBeatTone(E.BEAT_TONE);
+    status.textContent='Projects mix restored.';
   });
   // Download one loop, with the settings as they are.
   download.addEventListener('click',async()=>{
@@ -162,9 +181,10 @@
     const seconds=settings.hold*E.chords.length;
     downloadStatus.textContent=`Making a ${seconds}-second loop. This takes a few seconds…`;
     try{
-      const rate=44100,samples=await E.renderLoop({rate,hold:settings.hold,brightness:settings.brightness,sweep:settings.sweep,layers:{...settings.layers}});
+      const mix={...settings,layers:{...settings.layers}};
+      const rate=44100,samples=await E.renderLoop({...mix,rate});
       const url=URL.createObjectURL(E.wav(samples,rate)),a=document.createElement('a');
-      a.href=url;a.download=settings.hold===E.HOLD&&settings.brightness===E.BRIGHTNESS&&settings.sweep&&Object.values(settings.layers).every(Boolean)?'site-music-loop.wav':'site-music-loop-my-mix.wav';
+      a.href=url;a.download=mix.layers.beat&&mix.beatLevel>0?'site-music-projects-mix.wav':'site-music-ambient-mix.wav';
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
       downloadStatus.textContent=`Done: ${seconds} seconds, ${(samples.length*2/1048576).toFixed(1)} MB. It loops without a seam in any player that loops without a gap.`;
     }catch(error){downloadStatus.textContent='Your browser could not make the file. Try another browser.'}

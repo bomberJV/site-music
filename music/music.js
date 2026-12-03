@@ -32,7 +32,11 @@ const siteMusic=(()=>{
   const hold=26,chordCount=4;          // seconds a chord is held, and the chords in the progression
   const cycle=hold*chordCount;         // the loop: 104 seconds
   // Everything in it sits under 1.5 kHz, so a low sample rate loses nothing and keeps the file small.
-  const RATE=22050,STORE='site-music',FILE='/music/loop-1.wav';
+  const projectsIndex=/^\/projects(?:\/index\.html|\/)?$/.test(location.pathname);
+  // Keep both arrangements. Older site players clean their cache, so the Projects
+  // recording has its own cache as well as its own key.
+  const RATE=22050,STORE=projectsIndex?'site-music-projects':'site-music';
+  const FILE=projectsIndex?'/music/projects-loop-1.wav':'/music/loop-1.wav';
   // The file holds the loop three times over (5 minutes 12 seconds). Safari leaves a moment of
   // silence where a recording starts over, so the file is long, to make that rare, and the very
   // end and start of it dip for a twentieth of a second, so the moment is a breath, not a click.
@@ -68,7 +72,9 @@ const siteMusic=(()=>{
       let blob=null,cache=null;
       try{cache=await caches.open(STORE);const hit=await cache.match(FILE);if(hit)blob=await hit.blob()}catch(error){/* no cache here */}
       if(!blob||blob.size<1000){
-        const music=await loadEngine(),one=await music.renderLoop({rate:RATE}),all=new Float32Array(one.length*REPEAT);
+        const music=await loadEngine();
+        const one=await music.renderLoop({rate:RATE,layers:projectsIndex?{beat:1}:undefined});
+        const all=new Float32Array(one.length*REPEAT);
         for(let i=0;i<REPEAT;i++)all.set(one,i*one.length);
         for(let i=0;i<dip;i++){const u=.5-.5*Math.cos(Math.PI*i/dip);all[i]*=u;all[all.length-1-i]*=u}
         blob=wav(all);
