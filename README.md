@@ -4,6 +4,8 @@
 
 The background music on brandonfhuang.com: four chords, a drone, a pulse and a little air, synthesized in the browser with the Web Audio API. Nothing is recorded.
 
+Opening the music project selects the Projects mallet mix across brandonfhuang.com. The browser remembers the layers, chord length, filter brightness, beat level, mallet brightness and spacing. **Reset to default** restores the original ambient homepage and the Projects index's mallet arrangement. The Music switch controls playback independently.
+
 From the repository root, run `python -m http.server 8000` and open [the music, taken apart](http://localhost:8000/site-music/).
 
 Run `node --test tests/*.test.mjs` with Node 22 or newer.

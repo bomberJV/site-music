@@ -121,6 +121,44 @@ test('layers, sweep and brightness start as asked', () => {
   assert.deepEqual(Object.keys(music.layers).sort(), [...E.LAYERS].sort());
 });
 
+// The mallet body uses stepped pitches. The older low pulse glides between pitches.
+const malletNotes = ac => ac.oscillators.find(o => o.type === 'sine' && o.frequency.value === 110 && o.frequency.events.every(e => e[0] === 'set')).frequency.events;
+
+test('the Projects mallet leaves varied rests and each wider spacing retains the anchor notes', () => {
+  assert.equal(rendered().music.layers.beat.gain.value, 0);
+  function score(beatSpacing) {
+    const {ac, hold} = rendered({layers: {beat: 1}, beatSpacing});
+    return malletNotes(ac).filter(e => e[2] >= hold && e[2] < 5 * hold);
+  }
+  const [close, wide, widest] = [0, 1, 2].map(score);
+  assert.deepEqual(score(undefined), wide);
+  assert.deepEqual([close.length, wide.length, widest.length], [36, 22, 9]);
+  assert.deepEqual(close.filter(e => wide.some(n => n[2] === e[2])), wide);
+  assert.deepEqual(wide.filter(e => widest.some(n => n[2] === e[2])), widest);
+  const phases = E.chords.map((chord, index) => {
+    const start = (index + 1) * E.HOLD;
+    return wide.filter(e => e[2] >= start && e[2] < start + E.HOLD).map(([, pitch, time]) => {
+      assert.ok([2, 3, 4].some(m => near(pitch, chord.root * m)));
+      return time - start;
+    });
+  });
+  assert.equal(new Set(phases.map(notes => JSON.stringify(notes))).size, 4);
+  const gaps = wide.map((e,i) => (wide[(i+1)%wide.length][2] + (i === wide.length-1 ? 4*E.HOLD : 0)) - e[2]);
+  assert.ok(gaps.some(gap => gap < 1) && gaps.some(gap => gap > 7));
+  assert.ok(gaps.filter(gap => gap > 3).length > gaps.length/2);
+});
+
+test('live lookahead schedules the same beat as a single offline render', () => {
+  function score(windows) {
+    const ac = new Fake(), m = E.create(ac, {layers: {beat: 1}});
+    m.start(1, 2 * E.HOLD + 3, .5);
+    windows.forEach(time => m.advance(time));
+    return malletNotes(ac);
+  }
+  const windows = Array.from({length: 100}, (_, i) => 1 + (i + 1) * .5);
+  assert.deepEqual(score(windows), score([51]));
+});
+
 test('the WAV is 16-bit mono with exact headers, and clips what is out of range', async () => {
   const blob = E.wav(new Float32Array([-2, -1, 0, .5, 1, 2]), 22050), data = new DataView(await blob.arrayBuffer());
   const text = (at, n) => String.fromCharCode(...new Uint8Array(data.buffer, at, n));
@@ -132,9 +170,20 @@ test('the WAV is 16-bit mono with exact headers, and clips what is out of range'
   assert.deepEqual(Array.from({ length: 6 }, (_, i) => data.getInt16(44 + i * 2, true)), [-32768, -32768, 0, 16383, 32767, 32767]);
 });
 
+test('a saved mix round-trips all controls, including intentional silence', () => {
+  const mix = {...E.preset(true), hold: 8, brightness: 300, beatSpacing: 0, beatLevel: 0, beatTone: 1, sweep: false};
+  mix.layers = Object.fromEntries(E.LAYERS.map(name => [name, 0]));
+  assert.deepEqual(E.decodeMix(JSON.stringify(mix)), mix);
+  assert.deepEqual(E.decodeMix('projects'), E.preset(true));
+  for (const raw of [null, 'default', 'null', '{', '{}', JSON.stringify({...mix, hold: 40000}), JSON.stringify({...mix, layers: {}})]) {
+    assert.equal(E.decodeMix(raw), null);
+  }
+});
+
 test('the site player and the engine agree on the loop', async () => {
   const player = await readFile(new URL('../music/music.js', import.meta.url), 'utf8');
-  assert.match(player, /const hold=26,chordCount=4;/);
+  assert.ok(player.includes(`MIX_KEY='${E.MIX_KEY}'`));
+  assert.match(player, /const chordCount=4;/);
   assert.equal(E.HOLD, 26);
   assert.equal(E.chords.length, 4);
   // It loads the engine only to make the loop, from the same place the page loads it.

@@ -14,7 +14,15 @@
   const download=$('download'),downloadStatus=$('download-status');
   if(!E){status.textContent='The music could not load. Reload the page to try again.';play.disabled=true;return}
 
-  const settings={hold:E.HOLD,brightness:E.BRIGHTNESS,sweep:true,layers:Object.fromEntries(E.LAYERS.map(n=>[n,1]))};
+  let settings=E.preset(true);
+  const mixNote=$('mix-note'),customNote=mixNote.textContent;
+  function describeMix(raw){
+    mixNote.textContent=raw==='default'?'This browser is using the site defaults. Change a control to use your mix across the site.':customNote;
+  }
+  function saveMix(raw=JSON.stringify(settings)){
+    try{localStorage.setItem(E.MIX_KEY,raw);describeMix(raw)}
+    catch{mixNote.textContent='Your browser could not save this mix. You can still play it here.'}
+  }
   let ac=null,analyser=null,music=null,timer=0,frame=0,playing=false;
 
   function context(){
@@ -35,7 +43,7 @@
     const first=!music;
     if(music)fadeOut(music,.8);
     const at=ac.currentTime+.06;
-    music=E.create(ac,{destination:analyser,hold:settings.hold,brightness:settings.brightness,sweep:settings.sweep,layers:settings.layers});
+    music=E.create(ac,{...settings,destination:analyser});
     music.start(at,index*settings.hold,first?4:1.5);
     music.advance(at+2);
     clearInterval(timer);timer=setInterval(()=>music?.advance(ac.currentTime+2),400);
@@ -134,37 +142,85 @@
   // Layers.
   function setLayer(name,on){
     const b=layerButtons.find(x=>x.dataset.layer===name);b.setAttribute('aria-pressed',String(on));
+    if(name==='beat')$('beat-state').textContent=on?'On':'Off';
     if(name==='sweep'){settings.sweep=on;music?.setSweep(on)}
     else{settings.layers[name]=on?1:0;music?.setLayer(name,on)}
   }
   layerButtons.forEach(b=>b.addEventListener('click',()=>{
-    const on=b.getAttribute('aria-pressed')!=='true';setLayer(b.dataset.layer,on);
+    const on=b.getAttribute('aria-pressed')!=='true';setLayer(b.dataset.layer,on);saveMix();
+    if(b.dataset.layer==='beat'){
+      status.textContent=on?'Projects beat on.':'Projects beat off. The ambient layers keep their settings.';
+      return;
+    }
     const left=layerButtons.filter(x=>x.getAttribute('aria-pressed')==='true').map(x=>x.querySelector('b').textContent);
     status.textContent=left.length?`${b.querySelector('b').textContent} ${on?'on':'off'}. Playing: ${left.join(', ')}.`:'Every layer is off: silence. Turn one back on.';
   }));
-  $('reset').addEventListener('click',()=>{for(const b of layerButtons)setLayer(b.dataset.layer,true);status.textContent='All layers back on.'});
+  $('reset').addEventListener('click',()=>{for(const b of layerButtons)setLayer(b.dataset.layer,true);saveMix();status.textContent='All layers back on.'});
   // Variables.
   const holdText=v=>`${v} seconds`,hzText=v=>`${Number(v).toLocaleString('en-US')} Hz`;
-  hold.addEventListener('input',()=>{
-    settings.hold=Number(hold.value);holdOut.textContent=holdText(hold.value);
-    music?.setHold(settings.hold);
+  const percent=v=>Math.round(v*100)+'%';
+  function slider(input,output,key,scale,format,apply){
+    function showValue(){
+      input.value=Math.round(settings[key]*scale);
+      output.textContent=format(settings[key]);input.setAttribute('aria-valuetext',output.textContent);
+      if(music)apply(music,settings[key]);
+      if(input===hold)$('loop-duration').textContent=(settings.hold*E.chords.length)+'-SECOND LOOP';
+    }
+    input.addEventListener('input',()=>{
+      settings[key]=Number(input.value)/scale;showValue();saveMix();
+      if(input===hold&&!playing)draw();
+    });
+    return showValue;
+  }
+  const sliders=[
+    slider(hold,holdOut,'hold',1,holdText,(m,v)=>m.setHold(v)),
+    slider(bright,brightOut,'brightness',1,hzText,(m,v)=>m.setBrightness(v)),
+    slider($('beat-level'),$('beat-level-out'),'beatLevel',100,percent,(m,v)=>m.setBeatLevel(v)),
+    slider($('beat-tone'),$('beat-tone-out'),'beatTone',100,percent,(m,v)=>m.setBeatTone(v))
+  ];
+  const spacing=$('beat-spacing');
+  spacing.addEventListener('change',()=>{
+    settings.beatSpacing=Number(spacing.value);
+    music?.setBeatSpacing(settings.beatSpacing);saveMix();
+  });
+  function showSettings(){
+    for(const b of layerButtons){
+      const name=b.dataset.layer;
+      setLayer(name,name==='sweep'?settings.sweep:!!settings.layers[name]);
+    }
+    for(const update of sliders)update();
+    spacing.value=String(settings.beatSpacing);music?.setBeatSpacing(settings.beatSpacing);
     if(!playing)draw();
-  });
-  bright.addEventListener('input',()=>{settings.brightness=Number(bright.value);brightOut.textContent=hzText(bright.value);music?.setBrightness(settings.brightness)});
+  }
+  function restore(){
+    let raw=null;
+    try{raw=localStorage.getItem(E.MIX_KEY)}catch{/* Storage is optional. */}
+    describeMix(raw);
+    if(raw==='default')settings=E.preset(false);
+    else{
+      const saved=E.decodeMix(raw);
+      settings=saved??E.preset(true);
+      if(!saved)saveMix('projects');
+    }
+    showSettings();
+  }
   $('defaults').addEventListener('click',()=>{
-    hold.value=E.HOLD;bright.value=E.BRIGHTNESS;hold.dispatchEvent(new Event('input'));bright.dispatchEvent(new Event('input'));
-    for(const b of layerButtons)setLayer(b.dataset.layer,true);
-    status.textContent='Back to the site’s settings: 26 seconds a chord, 950 Hz, every layer on.';
+    settings=E.preset(false);showSettings();saveMix('default');
+    status.textContent='Site defaults restored. The homepage plays its original ambient mix.';
   });
+  restore();
+  addEventListener('pageshow',event=>{if(event.persisted)restore()});
+  addEventListener('storage',event=>{if(event.key===E.MIX_KEY||event.key===null)restore()});
   // Download one loop, with the settings as they are.
   download.addEventListener('click',async()=>{
     download.disabled=true;
     const seconds=settings.hold*E.chords.length;
     downloadStatus.textContent=`Making a ${seconds}-second loop. This takes a few seconds…`;
     try{
-      const rate=44100,samples=await E.renderLoop({rate,hold:settings.hold,brightness:settings.brightness,sweep:settings.sweep,layers:{...settings.layers}});
+      const mix={...settings,layers:{...settings.layers}};
+      const rate=44100,samples=await E.renderLoop({...mix,rate});
       const url=URL.createObjectURL(E.wav(samples,rate)),a=document.createElement('a');
-      a.href=url;a.download=settings.hold===E.HOLD&&settings.brightness===E.BRIGHTNESS&&settings.sweep&&Object.values(settings.layers).every(Boolean)?'site-music-loop.wav':'site-music-loop-my-mix.wav';
+      a.href=url;a.download=mix.layers.beat&&mix.beatLevel>0?'site-music-projects-mix.wav':'site-music-ambient-mix.wav';
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
       downloadStatus.textContent=`Done: ${seconds} seconds, ${(samples.length*2/1048576).toFixed(1)} MB. It loops without a seam in any player that loops without a gap.`;
     }catch(error){downloadStatus.textContent='Your browser could not make the file. Try another browser.'}
@@ -173,5 +229,5 @@
   // Hidden: browsers hold live audio back, so say so; back again, carry on.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing)ac?.resume?.()});
   addEventListener('pagehide',()=>{if(playing)stop()});
-  show();draw();
+  show();
 })();

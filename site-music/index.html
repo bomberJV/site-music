@@ -5,12 +5,18 @@
 <a class="skip-music" href="#player">Skip to the player</a>
 
 <main>
-<div class="music-heading"><div><p class="kicker">16 / LISTEN CLOSELY</p><h1>The music under<br> <em>the site.</em></h1></div><p class="intro">Turn on Music anywhere on brandonfhuang.com and this is what plays: four chords, a low drone, a soft pulse and a little air, all made from plain tones in your browser. Here it is taken apart, so we can hear what each piece does.<span>Headphones help. Phone speakers barely play the low parts.</span></p></div>
+<div class="music-heading"><div><p class="kicker">16 / LISTEN CLOSELY</p><h1>The music under<br> <em>the site.</em></h1></div><p class="intro">Four slow chords carry the site’s music. On the Projects page, a muted mallet plays the root, fifth and octave of each chord.<span id="mix-note">When Music is on, this mix follows you to the homepage and across the site. This browser remembers your changes.</span></p></div>
 <section class="player" id="player" aria-label="The site’s music, taken apart">
-<div class="player-top"><div class="player-name"><span class="lamp" id="lamp" aria-hidden="true"></span><span class="mono">SITE MUSIC <b>/ LIVE</b></span></div><div class="player-tags mono"><span>NO RECORDINGS</span><span>FOUR CHORDS</span><span>104-SECOND LOOP</span></div></div>
+<div class="player-top"><div class="player-name"><span class="lamp" id="lamp" aria-hidden="true"></span><span class="mono">SITE MUSIC <b>/ LIVE</b></span></div><div class="player-tags mono"><span>NO RECORDINGS</span><span>FOUR CHORDS</span><span id="loop-duration">104-SECOND LOOP</span></div></div>
 <div class="player-main">
 <button type="button" id="play" class="play-button" aria-pressed="false"><span id="play-icon" aria-hidden="true">▶︎</span><span id="play-label">Play</span></button>
 <div class="scope"><canvas id="spectrum" role="img" aria-label="The sound's frequencies from 30 hertz to 2 kilohertz, with the current chord's notes marked"></canvas><div class="scope-top mono"><span id="now-chord">READY / PRESS PLAY</span><span id="now-time">26 S A CHORD</span></div><div class="scope-bottom mono"><span>30 HZ</span><span>2 KHZ</span></div></div>
+</div>
+<div class="beat-controls" role="group" aria-label="Projects arrangement">
+<button type="button" data-layer="beat" aria-pressed="true"><b>Projects beat</b> <span id="beat-state" aria-hidden="true">On</span></button>
+<div class="sliders"><label for="beat-spacing">Beat spacing</label><select id="beat-spacing"><option value="0">Close</option><option value="1" selected>Wide</option><option value="2">Widest</option></select></div>
+<div class="sliders"><label for="beat-level">Beat level <output id="beat-level-out" for="beat-level">62%</output></label><input type="range" id="beat-level" min="0" max="100" value="62"></div>
+<div class="sliders"><label for="beat-tone">Mallet brightness <output id="beat-tone-out" for="beat-tone">32%</output></label><input type="range" id="beat-tone" min="0" max="100" value="32"></div>
 </div>
 <ol class="chord-strip" aria-label="The four chords. Choose one to play from it.">
 <li><button type="button" data-chord="0"><span class="mono">01</span><b>Am9</b><small>A minor 9</small><span class="chord-notes mono">A3 C4 E4 G4 B4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
@@ -18,7 +24,7 @@
 <li><button type="button" data-chord="2"><span class="mono">03</span><b>Cmaj9</b><small>C major 9</small><span class="chord-notes mono">G3 C4 D4 E4 B4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
 <li><button type="button" data-chord="3"><span class="mono">04</span><b>Em7(11)</b><small>E minor 7 add 11</small><span class="chord-notes mono">E3 G3 B3 D4 A4</span><i class="chord-bar" aria-hidden="true"></i></button></li>
 </ol>
-<div class="player-status"><p id="status" class="status" role="status">Press Play when you’re ready. Sound never starts on its own.</p><span class="mono">PLAYED LIVE FROM ../MUSIC/ENGINE.JS</span></div>
+<div class="player-status"><p id="status" class="status" role="status">Press Play when you’re ready. Sound never starts on its own.</p><button type="button" id="defaults" class="reset">Reset to default</button></div>
 </section>
 <div class="music-bottom">
 <section class="music-panel" aria-labelledby="layers-title"><p class="mono">01 / TAKE IT APART</p><h2 id="layers-title">Turn a layer off<br> and listen for the gap.</h2>
@@ -38,7 +44,7 @@
 <label for="bright">Brightness <output id="bright-out" for="bright">950 Hz</output></label><input type="range" id="bright" min="300" max="2400" step="10" value="950">
 </div>
 <p class="note">At 26 seconds a chord, the loop is 104 seconds and the pulse falls every 3.25. Shorter chords make it restless; longer ones, almost still. Brightness moves the filter over the chords: the site uses 950 Hz.</p>
-<div class="keep"><h3>Keep a copy</h3><button type="button" id="download" class="primary">Download one loop .wav ↓</button><button type="button" id="defaults" class="reset">Back to the site’s settings</button></div>
+<div class="keep"><h3>Keep a copy</h3><button type="button" id="download" class="primary">Download one loop .wav ↓</button></div>
 <p id="download-status" class="note" role="status">The file is made in your browser with the layers and settings above. Nothing gets uploaded.</p>
 </section>
 </div>
