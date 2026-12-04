@@ -170,9 +170,20 @@ test('the WAV is 16-bit mono with exact headers, and clips what is out of range'
   assert.deepEqual(Array.from({ length: 6 }, (_, i) => data.getInt16(44 + i * 2, true)), [-32768, -32768, 0, 16383, 32767, 32767]);
 });
 
+test('a saved mix round-trips all controls, including intentional silence', () => {
+  const mix = {...E.preset(true), hold: 8, brightness: 300, beatSpacing: 0, beatLevel: 0, beatTone: 1, sweep: false};
+  mix.layers = Object.fromEntries(E.LAYERS.map(name => [name, 0]));
+  assert.deepEqual(E.decodeMix(JSON.stringify(mix)), mix);
+  assert.deepEqual(E.decodeMix('projects'), E.preset(true));
+  for (const raw of [null, 'default', 'null', '{', '{}', JSON.stringify({...mix, hold: 40000}), JSON.stringify({...mix, layers: {}})]) {
+    assert.equal(E.decodeMix(raw), null);
+  }
+});
+
 test('the site player and the engine agree on the loop', async () => {
   const player = await readFile(new URL('../music/music.js', import.meta.url), 'utf8');
-  assert.match(player, /const hold=26,chordCount=4;/);
+  assert.ok(player.includes(`MIX_KEY='${E.MIX_KEY}'`));
+  assert.match(player, /const chordCount=4;/);
   assert.equal(E.HOLD, 26);
   assert.equal(E.chords.length, 4);
   // It loads the engine only to make the loop, from the same place the page loads it.

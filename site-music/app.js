@@ -14,7 +14,15 @@
   const download=$('download'),downloadStatus=$('download-status');
   if(!E){status.textContent='The music could not load. Reload the page to try again.';play.disabled=true;return}
 
-  const settings={hold:E.HOLD,brightness:E.BRIGHTNESS,beatLevel:E.BEAT_LEVEL,beatTone:E.BEAT_TONE,sweep:true,layers:Object.fromEntries(E.LAYERS.map(n=>[n,1]))};
+  let settings=E.preset(true);
+  const mixNote=$('mix-note'),customNote=mixNote.textContent;
+  function describeMix(raw){
+    mixNote.textContent=raw==='default'?'This browser is using the site defaults. Change a control to use your mix across the site.':customNote;
+  }
+  function saveMix(raw=JSON.stringify(settings)){
+    try{localStorage.setItem(E.MIX_KEY,raw);describeMix(raw)}
+    catch{mixNote.textContent='Your browser could not save this mix. You can still play it here.'}
+  }
   let ac=null,analyser=null,music=null,timer=0,frame=0,playing=false;
 
   function context(){
@@ -139,7 +147,7 @@
     else{settings.layers[name]=on?1:0;music?.setLayer(name,on)}
   }
   layerButtons.forEach(b=>b.addEventListener('click',()=>{
-    const on=b.getAttribute('aria-pressed')!=='true';setLayer(b.dataset.layer,on);
+    const on=b.getAttribute('aria-pressed')!=='true';setLayer(b.dataset.layer,on);saveMix();
     if(b.dataset.layer==='beat'){
       status.textContent=on?'Projects beat on.':'Projects beat off. The ambient layers keep their settings.';
       return;
@@ -147,44 +155,62 @@
     const left=layerButtons.filter(x=>x.getAttribute('aria-pressed')==='true').map(x=>x.querySelector('b').textContent);
     status.textContent=left.length?`${b.querySelector('b').textContent} ${on?'on':'off'}. Playing: ${left.join(', ')}.`:'Every layer is off: silence. Turn one back on.';
   }));
-  $('reset').addEventListener('click',()=>{for(const b of layerButtons)setLayer(b.dataset.layer,true);status.textContent='All layers back on.'});
+  $('reset').addEventListener('click',()=>{for(const b of layerButtons)setLayer(b.dataset.layer,true);saveMix();status.textContent='All layers back on.'});
   // Variables.
   const holdText=v=>`${v} seconds`,hzText=v=>`${Number(v).toLocaleString('en-US')} Hz`;
-  hold.addEventListener('input',()=>{
-    settings.hold=Number(hold.value);holdOut.textContent=holdText(hold.value);
-    music?.setHold(settings.hold);
-    if(!playing)draw();
-  });
-  bright.addEventListener('input',()=>{settings.brightness=Number(bright.value);brightOut.textContent=hzText(bright.value);music?.setBrightness(settings.brightness)});
-  function beatSlider(id,key,apply){
-    const input=$(id),out=$(id+'-out');
-    function update(){
-      settings[key]=Number(input.value)/100;
-      out.textContent=input.value+'%';input.setAttribute('aria-valuetext',out.textContent);
+  const percent=v=>Math.round(v*100)+'%';
+  function slider(input,output,key,scale,format,apply){
+    function showValue(){
+      input.value=Math.round(settings[key]*scale);
+      output.textContent=format(settings[key]);input.setAttribute('aria-valuetext',output.textContent);
       if(music)apply(music,settings[key]);
+      if(input===hold)$('loop-duration').textContent=(settings.hold*E.chords.length)+'-SECOND LOOP';
     }
-    input.addEventListener('input',update);
-    return value=>{input.value=Math.round(value*100);update()};
+    input.addEventListener('input',()=>{
+      settings[key]=Number(input.value)/scale;showValue();saveMix();
+      if(input===hold&&!playing)draw();
+    });
+    return showValue;
   }
-  const resetBeatLevel=beatSlider('beat-level','beatLevel',(m,v)=>m.setBeatLevel(v));
-  const resetBeatTone=beatSlider('beat-tone','beatTone',(m,v)=>m.setBeatTone(v));
+  const sliders=[
+    slider(hold,holdOut,'hold',1,holdText,(m,v)=>m.setHold(v)),
+    slider(bright,brightOut,'brightness',1,hzText,(m,v)=>m.setBrightness(v)),
+    slider($('beat-level'),$('beat-level-out'),'beatLevel',100,percent,(m,v)=>m.setBeatLevel(v)),
+    slider($('beat-tone'),$('beat-tone-out'),'beatTone',100,percent,(m,v)=>m.setBeatTone(v))
+  ];
   const spacing=$('beat-spacing');
-  function updateSpacing(){
+  spacing.addEventListener('change',()=>{
     settings.beatSpacing=Number(spacing.value);
-    music?.setBeatSpacing(settings.beatSpacing);
-  }
-  spacing.addEventListener('change',updateSpacing);
-  function resetBeat(){
-    resetBeatLevel(E.BEAT_LEVEL);resetBeatTone(E.BEAT_TONE);
-    spacing.value=String(E.BEAT_SPACING);updateSpacing();
-  }
-  resetBeat();
-  $('defaults').addEventListener('click',()=>{
-    hold.value=E.HOLD;bright.value=E.BRIGHTNESS;hold.dispatchEvent(new Event('input'));bright.dispatchEvent(new Event('input'));
-    for(const b of layerButtons)setLayer(b.dataset.layer,true);
-    resetBeat();
-    status.textContent='Projects mix restored.';
+    music?.setBeatSpacing(settings.beatSpacing);saveMix();
   });
+  function showSettings(){
+    for(const b of layerButtons){
+      const name=b.dataset.layer;
+      setLayer(name,name==='sweep'?settings.sweep:!!settings.layers[name]);
+    }
+    for(const update of sliders)update();
+    spacing.value=String(settings.beatSpacing);music?.setBeatSpacing(settings.beatSpacing);
+    if(!playing)draw();
+  }
+  function restore(){
+    let raw=null;
+    try{raw=localStorage.getItem(E.MIX_KEY)}catch{/* Storage is optional. */}
+    describeMix(raw);
+    if(raw==='default')settings=E.preset(false);
+    else{
+      const saved=E.decodeMix(raw);
+      settings=saved??E.preset(true);
+      if(!saved)saveMix('projects');
+    }
+    showSettings();
+  }
+  $('defaults').addEventListener('click',()=>{
+    settings=E.preset(false);showSettings();saveMix('default');
+    status.textContent='Site defaults restored. The homepage plays its original ambient mix.';
+  });
+  restore();
+  addEventListener('pageshow',event=>{if(event.persisted)restore()});
+  addEventListener('storage',event=>{if(event.key===E.MIX_KEY||event.key===null)restore()});
   // Download one loop, with the settings as they are.
   download.addEventListener('click',async()=>{
     download.disabled=true;
@@ -203,5 +229,5 @@
   // Hidden: browsers hold live audio back, so say so; back again, carry on.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing)ac?.resume?.()});
   addEventListener('pagehide',()=>{if(playing)stop()});
-  show();draw();
+  show();
 })();

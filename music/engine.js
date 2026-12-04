@@ -17,6 +17,27 @@ const siteMusicEngine=(()=>{
   const HOLD=26,LEVEL=.55,BRIGHTNESS=950;
   const LAYERS=['chords','drone','pulse','echo','air','beat'];
   const BEAT_LEVEL=.62,BEAT_TONE=.32,BEAT_SPACING=1;
+  const MIX_KEY='site-music-mix-v1';
+  function preset(beat){
+    return {hold:HOLD,brightness:BRIGHTNESS,beatLevel:BEAT_LEVEL,beatTone:BEAT_TONE,
+      beatSpacing:BEAT_SPACING,sweep:true,layers:Object.fromEntries(LAYERS.map(n=>[n,n==='beat'?Number(beat):1]))};
+  }
+  // Only accept values the editor can produce. A damaged or old preference should
+  // never determine the size of an offline audio buffer.
+  function decodeMix(raw){
+    if(raw==='projects')return preset(true);
+    if(!raw||raw==='default')return null;
+    try{
+      const m=JSON.parse(raw);
+      const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+      const level=v=>Number.isFinite(v)&&v>=0&&v<=1;
+      if(!integer(m.hold,8,40)||!integer(m.brightness,300,2400)||!level(m.beatLevel)||
+          !level(m.beatTone)||!integer(m.beatSpacing,0,2)||typeof m.sweep!=='boolean'||
+          !LAYERS.every(n=>m.layers?.[n]===0||m.layers?.[n]===1))return null;
+      return {hold:m.hold,brightness:m.brightness,beatLevel:m.beatLevel,beatTone:m.beatTone,
+        beatSpacing:m.beatSpacing,sweep:m.sweep,layers:Object.fromEntries(LAYERS.map(n=>[n,m.layers[n]]))};
+    }catch{return null}
+  }
   // A different phrase for each chord. Each entry gives the position in 64 eighths,
   // pitch as a multiple of the bass root, strength, and widest spacing that keeps it.
   // Fractional eighths let the occasional quiet reply sit just behind the grid.
@@ -228,6 +249,6 @@ const siteMusicEngine=(()=>{
     return new Blob([bytes],{type:'audio/wav'});
   }
 
-  return {chords,HOLD,LEVEL,BRIGHTNESS,BEAT_LEVEL,BEAT_TONE,BEAT_SPACING,LAYERS,create,renderLoop,wav};
+  return {chords,HOLD,LEVEL,BRIGHTNESS,BEAT_LEVEL,BEAT_TONE,BEAT_SPACING,LAYERS,MIX_KEY,preset,decodeMix,create,renderLoop,wav};
 })();
 globalThis.siteMusicEngine=siteMusicEngine;

@@ -29,18 +29,20 @@ const siteMusic=(()=>{
   const quiet=OWN_SOUND.some(path=>location.pathname.startsWith(path));
   // The music itself is in engine.js (the voices, the chords and their timing), loaded only when
   // the loop has to be made. The project page /projects/play/site-music/ plays the same file live.
-  const hold=26,chordCount=4;          // seconds a chord is held, and the chords in the progression
-  const cycle=hold*chordCount;         // the loop: 104 seconds
+  let hold=26;
+  const chordCount=4;
   // Everything in it sits under 1.5 kHz, so a low sample rate loses nothing and keeps the file small.
   const projectsIndex=/^\/projects(?:\/index\.html|\/)?$/.test(location.pathname);
-  // Keep both arrangements. Older site players clean their cache, so the Projects
-  // recording has its own cache as well as its own key.
-  const RATE=22050,STORE=projectsIndex?'site-music-projects':'site-music';
-  const FILE=projectsIndex?'/music/projects-loop-2.wav':'/music/loop-1.wav';
+  // Read the preference before loading the synth so both stock recordings still
+  // work straight from cache, including in a previously opened offline preview.
+  const MIX_KEY='site-music-mix-v1';
+  function readMix(){try{return localStorage.getItem(MIX_KEY)}catch{return null}}
+  let selection=readMix(),refreshTimer=0,silentUrl='';
+  const RATE=22050;
   // The file holds the loop three times over (5 minutes 12 seconds). Safari leaves a moment of
   // silence where a recording starts over, so the file is long, to make that rare, and the very
   // end and start of it dip for a twentieth of a second, so the moment is a breath, not a click.
-  const REPEAT=3,span=cycle*REPEAT,dip=Math.round(RATE*.05);
+  const REPEAT=3,dip=Math.round(RATE*.05);
 
   let wanted=false,on=false,narrating=false,corner=null,kept=false;
   let el=null,url='',loaded='',making=null,played=0,lastChord=-1,aimed=-1,leaving=false;
@@ -68,28 +70,47 @@ const siteMusic=(()=>{
   // The loop: from this device's cache, or made now and kept there.
   function prepare(){
     if(making)return making;
+    const raw=selection;
     making=(async()=>{
+      let mix=null;
+      if(raw&&raw!=='default'&&raw!=='projects')mix=(await loadEngine()).decodeMix(raw);
+      const beat=raw==='projects'||projectsIndex;
+      const store=mix?'site-music-custom':beat?'site-music-projects':'site-music';
+      const file=mix?'/music/custom-loop-1.wav':beat?'/music/projects-loop-2.wav':'/music/loop-1.wav';
+      const signature=mix?JSON.stringify(mix):null;
       let blob=null,cache=null;
-      try{cache=await caches.open(STORE);const hit=await cache.match(FILE);if(hit)blob=await hit.blob()}catch(error){/* no cache here */}
+      try{
+        cache=await caches.open(store);
+        const hit=await cache.match(file);
+        if(hit&&(!mix||hit.headers.get('X-Site-Mix')===signature))blob=await hit.blob();
+      }catch(error){/* no cache here */}
+      if(raw!==selection)return;
       if(!blob||blob.size<1000){
         const music=await loadEngine();
-        const one=await music.renderLoop({rate:RATE,layers:projectsIndex?{beat:1}:undefined});
+        const options=mix??{layers:{beat:beat?1:0}};
+        const one=await music.renderLoop({...options,rate:RATE});
+        if(raw!==selection)return;
         const all=new Float32Array(one.length*REPEAT);
         for(let i=0;i<REPEAT;i++)all.set(one,i*one.length);
         for(let i=0;i<dip;i++){const u=.5-.5*Math.cos(Math.PI*i/dip);all[i]*=u;all[all.length-1-i]*=u}
         blob=wav(all);
         try{
           if(cache){
-            await cache.put(FILE,new Response(blob,{headers:{'Content-Type':'audio/wav'}}));
-            for(const old of await cache.keys())if(new URL(old.url).pathname!==FILE)cache.delete(old);
+            const headers={'Content-Type':'audio/wav'};
+            if(mix)headers['X-Site-Mix']=signature;
+            await cache.put(file,new Response(blob,{headers}));
+            for(const old of await cache.keys())if(new URL(old.url).pathname!==file)await cache.delete(old);
           }
         }catch(error){/* made again next time */}
       }
+      if(raw!==selection)return;
+      hold=mix?.hold??26;
       url=URL.createObjectURL(blob);
-      if(on)start();
-      return url;
-    })();
-    making.catch(()=>{making=null});
+      if(on&&!leaving)start();
+    })().catch(()=>{/* The next user gesture can retry. */}).finally(()=>{
+      making=null;
+      if(on&&!leaving&&!url&&raw!==selection&&!refreshTimer)start();
+    });
     return making;
   }
 
@@ -108,13 +129,13 @@ const siteMusic=(()=>{
   function player(){
     if(el)return el;
     el=new Audio();el.loop=true;el.preload='auto';
-    el.src=silence();
+    silentUrl=silence();el.src=silentUrl;
     el.addEventListener('playing',()=>{tick();show();session()});
     el.addEventListener('pause',()=>{show();session()});
     return el;
   }
   // Where the loop is by the clock, so the next page carries on from this one.
-  const place=()=>(Date.now()/1000)%span;
+  const place=()=>(Date.now()/1000)%(hold*chordCount*REPEAT);
   function sync(){
     if(el.readyState>=1)el.currentTime=place();
     else el.addEventListener('loadedmetadata',()=>{if(loaded===url)el.currentTime=place()},{once:true});
@@ -167,7 +188,7 @@ const siteMusic=(()=>{
   }
 
   function start(){
-    if(!on||quiet)return false;
+    if(!on||quiet||leaving)return false;
     // On iPhones, sound is silenced by the ring/silent switch unless the page asks for playback.
     try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(error){/* older browsers */}
     const a=player();
@@ -185,6 +206,19 @@ const siteMusic=(()=>{
     aimed=0;
     if(!el||el.paused)return;
     if(canFade)fade(0,1.2,()=>{if(!on)el.pause()});else el.pause();
+  }
+  function refreshMix(debounce=false){
+    const raw=readMix();
+    if(raw===selection)return;
+    selection=raw;
+    if(el){el.pause();el.src=silentUrl}
+    if(url)URL.revokeObjectURL(url);
+    url=loaded='';lastChord=-1;
+    clearTimeout(refreshTimer);refreshTimer=0;
+    if(on&&!quiet&&!leaving){
+      if(debounce)refreshTimer=setTimeout(()=>{refreshTimer=0;start()},350);
+      else start();
+    }
   }
   const playing=()=>on&&!!el&&!!url&&loaded===url&&!el.paused;
 
@@ -311,14 +345,17 @@ const siteMusic=(()=>{
   }
 
   // Back on the page (after a call, say, which stops it): playing again if it should be.
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&on)start()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshMix();if(on)start()}});
   // Away from the page by any other way: stop at once. Back to a page kept in memory: start again.
-  addEventListener('pagehide',()=>{if(el&&!el.paused)el.pause()});
-  addEventListener('pageshow',event=>{if(event.persisted){leaving=false;if(on)start()}});
+  addEventListener('pagehide',()=>{leaving=true;if(el&&!el.paused)el.pause()});
+  addEventListener('pageshow',event=>{if(event.persisted){leaving=false;refreshMix();if(on)start()}});
   addEventListener('site-audio',event=>{narrating=!!event.detail?.playing;level_()});
   for(const type of ['play','playing','pause','ended'])document.addEventListener(type,()=>setTimeout(level_,60),true);
   // Turned off in another tab: off here too.
-  addEventListener('storage',event=>{if(event.key===KEY&&event.newValue==='off'&&wanted)set(false,false)});
+  addEventListener('storage',event=>{
+    if(event.key===KEY&&event.newValue==='off'&&wanted)set(false,false);
+    if(event.key===MIX_KEY||event.key===null)refreshMix(true);
+  });
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 
